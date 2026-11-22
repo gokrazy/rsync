@@ -174,7 +174,10 @@ func (s *scopedWalker) walkFn(path string, d fs.DirEntry, err error) error {
 	// st.logger.Printf("flags for %q: %v", name, flags)
 
 	if s.excl.matches(name) {
-		return filepath.SkipDir
+		if info.Mode().IsDir() {
+			return filepath.SkipDir // skip the excluded directory
+		}
+		return nil // skip the excluded file, but keep walking
 	}
 
 	s.fileList.Files = append(s.fileList.Files, file{
