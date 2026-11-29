@@ -37,14 +37,25 @@ type TransferOpts struct {
 	DebugGTE func(rsyncopts.DebugLevel, uint16) bool
 }
 
+// A LinkDest is an additional directory on the receiver in which to look for
+// files identical to the sender's (--link-dest). Matching files are
+// hard-linked into the destination instead of being transferred.
+type LinkDest struct {
+	// Path is the absolute path of the directory.
+	Path string
+	// Root is an open handle for the directory at Path.
+	Root *os.Root
+}
+
 type Transfer struct {
 	// config
-	Logger   log.Logger
-	Opts     *TransferOpts
-	Dest     string
-	DestRoot *os.Root
-	Env      *rsyncos.Env
-	Progress progress.Printer
+	Logger    log.Logger
+	Opts      *TransferOpts
+	Dest      string
+	DestRoot  *os.Root
+	LinkDests []LinkDest
+	Env       *rsyncos.Env
+	Progress  progress.Printer
 
 	// state
 	Conn         *rsyncwire.Conn

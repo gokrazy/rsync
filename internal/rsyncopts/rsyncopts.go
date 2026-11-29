@@ -226,6 +226,7 @@ type Options struct {
 	debug          [COUNT_DEBUG]uint16
 	local_server   int
 	filterRules    []string
+	linkDestDirs   []string
 
 	// order matches long_options order
 	verbose                int
@@ -745,6 +746,7 @@ func (o *Options) SparseFiles() bool          { return o.sparse_files != 0 }
 func (o *Options) RsyncPort() int             { return o.rsync_port }
 func (o *Options) XferDirs() int              { return o.xfer_dirs }
 func (o *Options) FilterRules() []string      { return o.filterRules }
+func (o *Options) LinkDestDirs() []string     { return o.linkDestDirs }
 func (o *Options) Progress() bool {
 	return o.info[INFO_PROGRESS] > 0
 }
@@ -948,7 +950,7 @@ func (o *Options) gokrazyTable() []poptOption {
 		//{"block-size", "B", POPT_ARG_STRING, nil, OPT_BLOCK_SIZE},
 		//{"compare-dest", "", POPT_ARG_STRING, nil, OPT_COMPARE_DEST},
 		//{"copy-dest", "", POPT_ARG_STRING, nil, OPT_COPY_DEST},
-		//{"link-dest", "", POPT_ARG_STRING, nil, OPT_LINK_DEST},
+		{"link-dest", "", POPT_ARG_STRING, nil, OPT_LINK_DEST},
 		//{"fuzzy", "y", POPT_ARG_NONE, nil, 'y'},
 		//{"no-fuzzy", "", POPT_ARG_VAL, &o.fuzzy_basis, 0},
 		//{"no-y", "", POPT_ARG_VAL, &o.fuzzy_basis, 0},
@@ -1502,8 +1504,10 @@ func (pc *Context) ParseArguments(osenv *rsyncos.Env, args []string) error {
 		case OPT_APPEND:
 			return errNotYetImplemented
 
-		case OPT_LINK_DEST,
-			OPT_COPY_DEST,
+		case OPT_LINK_DEST:
+			opts.linkDestDirs = append(opts.linkDestDirs, pc.poptGetOptArg())
+
+		case OPT_COPY_DEST,
 			OPT_COMPARE_DEST:
 			return errNotYetImplemented
 

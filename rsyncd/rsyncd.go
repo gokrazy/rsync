@@ -525,6 +525,33 @@ func (s *Server) handleConnReceiver(module *Module, crd *rsyncwire.CountingReade
 		}
 	}
 
+	if dirs := opts.LinkDestDirs(); len(dirs) > 0 {
+		if !implicitModule {
+			// TODO: resolve --link-dest directories relative to the module
+			// root (like tridge rsync with chroot enabled) and confine them
+			// to the module.
+			return fmt.Errorf("--link-dest not yet implemented for daemon modules")
+		}
+		for _, dir := range dirs {
+			// tridge rsync resolves relative --link-dest paths relative to
+			// the destination directory.
+			if !filepath.IsAbs(dir) {
+				dir = filepath.Join(rt.Dest, dir)
+			}
+			root, err := os.OpenRoot(dir)
+			if err != nil {
+				if os.IsNotExist(err) {
+					// Matches the tridge rsync warning for missing basis dirs.
+					s.logger.Printf("--link-dest arg does not exist: %s", dir)
+					continue
+				}
+				return fmt.Errorf("OpenRoot(link-dest=%s): %v", dir, err)
+			}
+			defer root.Close()
+			rt.LinkDests = append(rt.LinkDests, receiver.LinkDest{Path: dir, Root: root})
+		}
+	}
+
 	if opts.PreserveHardLinks() {
 		return fmt.Errorf("support for hard links not yet implemented")
 	}

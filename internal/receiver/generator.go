@@ -86,6 +86,71 @@ func (rt *Transfer) skipFile(f *File, st os.FileInfo) (bool, error) {
 	return modTimeEqual(st.ModTime(), f.ModTime), nil
 }
 
+// linkDestMatches reports whether the file in the link-dest directory ld is
+// identical to the sender's file f (like rsync/generator.c:unchanged_file and
+// unchanged_attrs), i.e. whether it can be hard-linked into the destination.
+func (rt *Transfer) linkDestMatches(ld LinkDest, f *File, st os.FileInfo) (bool, error) {
+	if st.Size() != f.Length {
+		return false, nil
+	}
+
+	if rt.Opts.AlwaysChecksum {
+		checksum, err := rsyncchecksum.RootChecksum(ld.Root, f.Name)
+		if err != nil {
+			return false, err
+		}
+		if !bytes.Equal(f.Checksum[:], checksum[:]) {
+			return false, nil
+		}
+	} else if rt.Opts.IgnoreTimes || !modTimeEqual(st.ModTime(), f.ModTime) {
+		return false, nil
+	}
+
+	if rt.Opts.PreservePerms && st.Mode().Perm() != f.FileMode().Perm() {
+		return false, nil
+	}
+
+	return unchangedUidGid(rt.Opts, f, st), nil
+}
+
+// tryLinkDests looks for a file identical to the sender's file f in the
+// --link-dest directories (if any) and hard-links the first match into the
+// destination, like rsync/generator.c:try_dests_reg. It reports whether a
+// match was found (in which case the file must not be requested).
+func (rt *Transfer) tryLinkDests(f *File) (bool, error) {
+	if len(rt.LinkDests) == 0 {
+		return false, nil
+	}
+	if !filepath.IsLocal(f.Name) {
+		return false, nil
+	}
+	for _, ld := range rt.LinkDests {
+		st, err := ld.Root.Lstat(f.Name)
+		if err != nil || !st.Mode().IsRegular() {
+			continue
+		}
+		match, err := rt.linkDestMatches(ld, f, st)
+		if err != nil {
+			return false, err
+		}
+		if !match {
+			continue
+		}
+		if rt.Opts.DryRun {
+			return true, nil
+		}
+		if err := rt.linkDestLink(ld, f.Name); err != nil {
+			rt.Logger.Printf("hard-linking %s from %s failed, continuing: %v", f.Name, ld.Path, err)
+			continue
+		}
+		if rt.Opts.DebugGTE(rsyncopts.DEBUG_GENR, 1) {
+			rt.Logger.Printf("hard-linked %s from %s", f.Name, ld.Path)
+		}
+		return true, nil
+	}
+	return false, nil
+}
+
 func modTimeEqual(a, b time.Time) bool {
 	a = a.Truncate(time.Second)
 	b = b.Truncate(time.Second)
@@ -275,6 +340,11 @@ func (rt *Transfer) recvGenerator(idx int, f *File) error {
 	}
 
 	if os.IsNotExist(err) {
+		if linked, err := rt.tryLinkDests(f); err != nil {
+			return err
+		} else if linked {
+			return nil
+		}
 		return requestFullFile()
 	}
 	if err != nil {
@@ -286,6 +356,11 @@ func (rt *Transfer) recvGenerator(idx int, f *File) error {
 		// create our file instead.
 		if err := rt.DestRoot.Remove(f.Name); err != nil {
 			return fmt.Errorf("unlinking to make room for regular file: %v", err)
+		}
+		if linked, err := rt.tryLinkDests(f); err != nil {
+			return err
+		} else if linked {
+			return nil
 		}
 		return requestFullFile()
 	}
