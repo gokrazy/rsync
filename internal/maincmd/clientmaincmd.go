@@ -400,8 +400,28 @@ func ClientRun(osenv *rsyncos.Env, opts *rsyncopts.Options, conn io.ReadWriteClo
 			return nil, fmt.Errorf("OpenRoot(dest=%s): %v", rt.Dest, err)
 		}
 		defer rt.DestRoot.Close()
+		var linkDestDirs []string
+		for _, dir := range opts.LinkDestDirs() {
+			// tridge rsync resolves relative --link-dest paths relative to
+			// the destination directory.
+			if !filepath.IsAbs(dir) {
+				dir = filepath.Join(rt.Dest, dir)
+			}
+			root, err := os.OpenRoot(dir)
+			if err != nil {
+				if os.IsNotExist(err) {
+					// Matches the tridge rsync warning for missing basis dirs.
+					osenv.Logf("--link-dest arg does not exist: %s", dir)
+					continue
+				}
+				return nil, fmt.Errorf("OpenRoot(link-dest=%s): %v", dir, err)
+			}
+			defer root.Close()
+			rt.LinkDests = append(rt.LinkDests, receiver.LinkDest{Path: dir, Root: root})
+			linkDestDirs = append(linkDestDirs, dir)
+		}
 		if osenv.Restrict() {
-			if err := restrict.MaybeFileSystem(nil, []string{rt.Dest}); err != nil {
+			if err := restrict.MaybeFileSystem(linkDestDirs, []string{rt.Dest}); err != nil {
 				return nil, fmt.Errorf("landlock: %v", err)
 			}
 		}

@@ -198,14 +198,12 @@ func (o *Options) ServerOptions() []string {
 	// 	args[ac++] = tmpdir;
 	// }
 
-	// if (compare_dest && am_sender) {
-	// 	/* the server only needs this option if it is not the sender,
-	// 	 *   and it may be an older version that doesn't know this
-	// 	 *   option, so don't send it if client is the sender.
-	// 	 */
-	// 	args[ac++] = link_dest ? "--link-dest" : "--compare-dest";
-	// 	args[ac++] = compare_dest;
-	// }
+	// The server only needs --link-dest if it is not the sender.
+	if o.Sender() {
+		for _, dir := range o.linkDestDirs {
+			sargv = append(sargv, "--link-dest="+dir)
+		}
+	}
 
 	// if (files_from && (!am_sender || remote_filesfrom_file)) {
 	// 	if (remote_filesfrom_file) {
