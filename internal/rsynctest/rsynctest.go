@@ -3,6 +3,9 @@ package rsynctest
 import (
 	"bytes"
 	"context"
+	"crypto/ed25519"
+	"crypto/rand"
+	"encoding/pem"
 	"errors"
 	"fmt"
 	"io"
@@ -30,6 +33,7 @@ import (
 	"github.com/gokrazy/rsync/rsynccmd"
 	"github.com/gokrazy/rsync/rsyncd"
 	"github.com/google/go-cmp/cmp"
+	"golang.org/x/crypto/ssh"
 )
 
 // GosPublicRelease is the time when Go was publicly released:
@@ -444,4 +448,24 @@ func RsyncVersion(t *testing.T) string {
 		t.Fatalf("no rsync installed")
 	}
 	return rsyncVersionOnce()
+}
+
+// WriteEd25519HostKey is used during testing for wide compatibility.
+// When generating new host keys, gokrazy/rsync uses mldsa44-ed25519.
+func WriteEd25519HostKey(t *testing.T, path string) {
+	t.Helper()
+	_, privateKey, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	block, err := ssh.MarshalPrivateKey(privateKey, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, pem.EncodeToMemory(block), 0600); err != nil {
+		t.Fatal(err)
+	}
 }

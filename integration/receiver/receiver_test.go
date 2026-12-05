@@ -648,6 +648,8 @@ func TestReceiverSSH(t *testing.T) {
 	}
 
 	tmp := t.TempDir()
+	hostKeyPath := filepath.Join(tmp, "ssh_host_key")
+	rsynctest.WriteEd25519HostKey(t, hostKeyPath)
 	source := filepath.Join(tmp, "source")
 	dest := filepath.Join(tmp, "dest")
 
@@ -664,7 +666,7 @@ func TestReceiverSSH(t *testing.T) {
 		rsynctest.Listeners([]rsyncdconfig.Listener{
 			{
 				AnonSSH:     "localhost:0",
-				HostKeyPath: filepath.Join(tmp, "ssh_host_ed25519_key"),
+				HostKeyPath: hostKeyPath,
 			},
 		}))
 

@@ -794,6 +794,9 @@ func TestInteropRemoteDaemonSSH(t *testing.T) {
 		t.Skip("/dev/null not supported on Windows")
 	}
 
+	hostKeyPath := filepath.Join(t.TempDir(), "gokr-rsyncd", "ssh_host_key")
+	rsynctest.WriteEd25519HostKey(t, hostKeyPath)
+
 	// ensure the user running the tests (root when doing the privileged run!)
 	// has an SSH private key:
 	privKeyPath := filepath.Join(t.TempDir(), "ssh_private_key")
@@ -820,7 +823,7 @@ func TestInteropRemoteDaemonSSH(t *testing.T) {
 			rsynctest.Listeners([]rsyncdconfig.Listener{
 				{
 					AnonSSH:     "localhost:0",
-					HostKeyPath: filepath.Join(t.TempDir(), "gokr-rsyncd", "ssh_host_ed25519_key"),
+					HostKeyPath: hostKeyPath,
 				},
 			}))
 
@@ -867,6 +870,7 @@ func TestInteropRemoteDaemonSSH(t *testing.T) {
 			rsynctest.InteropModule(source),
 			rsynctest.Listeners([]rsyncdconfig.Listener{
 				{
+					HostKeyPath: hostKeyPath,
 					AuthorizedSSH: rsyncdconfig.SSHListener{
 						Address:        "localhost:0",
 						AuthorizedKeys: authorizedKeysPath,
@@ -913,6 +917,7 @@ func TestInteropRemoteDaemonSSH(t *testing.T) {
 			rsynctest.InteropModule(source),
 			rsynctest.Listeners([]rsyncdconfig.Listener{
 				{
+					HostKeyPath: hostKeyPath,
 					AuthorizedSSH: rsyncdconfig.SSHListener{
 						Address:        "localhost:0",
 						AuthorizedKeys: authorizedKeysPath,

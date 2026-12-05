@@ -4,9 +4,6 @@ import (
 	"bufio"
 	"bytes"
 	"context"
-	"crypto/ed25519"
-	"crypto/rand"
-	"crypto/x509"
 	"encoding/binary"
 	"encoding/pem"
 	"errors"
@@ -156,34 +153,19 @@ func (as *anonssh) handleChannel(newChan ssh.NewChannel) {
 }
 
 func genHostKey(keyPath string) ([]byte, error) {
-	_, privateKey, err := ed25519.GenerateKey(rand.Reader)
+	privateKey, err := ssh.GenerateCompositeKey(ssh.KeyAlgoMLDSA44Ed25519)
 	if err != nil {
 		return nil, err
 	}
-
-	x509b, err := x509.MarshalPKCS8PrivateKey(privateKey)
+	block, err := ssh.MarshalPrivateKey(privateKey, "")
 	if err != nil {
 		return nil, err
 	}
-	privateKeyPEM := &pem.Block{
-		Type:  "PRIVATE KEY",
-		Bytes: x509b,
-	}
-	f, err := os.OpenFile(keyPath, os.O_RDWR|os.O_CREATE|os.O_TRUNC, 0600)
-	if err != nil {
+	enc := pem.EncodeToMemory(block)
+	if err := os.WriteFile(keyPath, enc, 0600); err != nil {
 		return nil, err
 	}
-	defer f.Close()
-
-	b := pem.EncodeToMemory(privateKeyPEM)
-	if _, err := f.Write(b); err != nil {
-		return nil, err
-	}
-	if err := f.Close(); err != nil {
-		return nil, err
-	}
-
-	return b, nil
+	return enc, nil
 }
 
 type Listener struct {
@@ -199,11 +181,32 @@ func ListenerFromConfig(osenv *rsyncos.Env, cfg rsyncdconfig.Listener) (*Listene
 		if err != nil {
 			return nil, err
 		}
+		// To keep existing installations working, try ed25519 first.
 		hostKeyPath = filepath.Join(dir, "gokr-rsyncd", "ssh_host_ed25519_key")
 	}
 	hostKey, err := loadHostKey(hostKeyPath)
 	if err != nil {
-		return nil, err
+		if os.IsNotExist(err) && cfg.HostKeyPath == "" {
+			// If no path was configured and the first attempt (ed25519)
+			// did not work, try the mldsa44-ed25519 path next.
+			hostKeyPath = filepath.Join(filepath.Dir(hostKeyPath), "ssh_host_mldsa44_ed25519_key")
+			hostKey, err = loadHostKey(hostKeyPath)
+		}
+		if os.IsNotExist(err) {
+			// Neither key exists! Try generating a host key.
+			if err := os.MkdirAll(filepath.Dir(hostKeyPath), 0755); err != nil {
+				return nil, err
+			}
+			var b []byte // do not declare a new err
+			b, err = genHostKey(hostKeyPath)
+			if err != nil {
+				return nil, err
+			}
+			hostKey, err = ssh.ParsePrivateKey(b)
+		}
+		if err != nil {
+			return nil, err
+		}
 	}
 
 	var authorizedKeys map[string]bool
@@ -229,18 +232,7 @@ func ListenerFromConfig(osenv *rsyncos.Env, cfg rsyncdconfig.Listener) (*Listene
 func loadHostKey(path string) (ssh.Signer, error) {
 	b, err := os.ReadFile(path)
 	if err != nil {
-		if os.IsNotExist(err) {
-			if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
-				return nil, err
-			}
-			b, err = genHostKey(path)
-			if err != nil {
-				return nil, err
-			}
-			// fall-through
-		} else {
-			return nil, err
-		}
+		return nil, err
 	}
 	return ssh.ParsePrivateKey(b)
 }
