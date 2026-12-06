@@ -188,6 +188,35 @@ Example:
 * Server will be started via SSH
 * Client: `rsync -e ssh --rsync-path=gokr-rsync rsync://webserver/module/path`
 
+### Windows SSH daemon example
+
+The following `rsyncd.toml` illustrates an authorized-SSH setup on Windows.
+`dont_namespace = true` is required where namespace isolation is unavailable,
+and is only valid with an authorized-SSH listener:
+
+```toml
+dont_namespace = true
+
+[[listener]]
+  [listener.authorized_ssh]
+    address = ":22873"
+    authorized_keys = "authorized_keys.txt"
+
+[[module]]
+  name = "repro"
+  path = 'C:\Users\Public\rsyncpwd'
+```
+
+Start the daemon with:
+
+```powershell
+gokr-rsyncd.exe --daemon --gokr.config rsyncd.toml
+```
+
+Replace the module path and authorized-keys file with the values for your
+system, then use the client command from setup 4. See issue #30 for current
+Windows path-handling limitations.
+
 ## Limitations
 
 ### Bandwidth
