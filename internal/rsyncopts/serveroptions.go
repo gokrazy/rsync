@@ -155,6 +155,11 @@ func (o *Options) ServerOptions() []string {
 	// 	args[ac++] = "--delete-excluded";
 	// else if (delete_mode)
 	// 	args[ac++] = "--delete";
+	if o.DeleteMode() {
+		// The remote side must know about --delete: when it is the
+		// receiver, it then expects the filter list (protocol >= 29).
+		sargv = append(sargv, "--delete")
+	}
 
 	// if (size_only)
 	// 	args[ac++] = "--size-only";
