@@ -365,9 +365,9 @@ func (st *Transfer) SendFileList(localDir string, paths []string, excl *filterRu
 
 	ioError := func(err error) {
 		if os.IsNotExist(err) {
-			st.Logger.Printf("file vanished: %v", err)
+			st.ioErr("file vanished: %v", err)
 		} else {
-			st.Logger.Printf("lstat: %v", err)
+			st.ioErr("lstat: %v", err)
 		}
 		ioErrors = 1
 	}

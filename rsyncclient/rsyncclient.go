@@ -130,6 +130,10 @@ func (c *Client) Run(ctx context.Context, conn io.ReadWriteCloser, paths []strin
 	defer stop()
 	stats, err := maincmd.ClientRun(c.osenv, c.opts, conn, paths, c.negotiate)
 	if err != nil {
+		// A *rsync.PartialTransferError comes with valid stats.
+		if stats != nil {
+			return &Result{Stats: stats}, err
+		}
 		return nil, err
 	}
 	return &Result{Stats: stats}, nil

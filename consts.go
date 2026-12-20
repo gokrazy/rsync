@@ -1,5 +1,7 @@
 package rsync
 
+import "fmt"
+
 // rsync.h
 const (
 	XMIT_TOP_DIR             = (1 << 0)
@@ -44,3 +46,22 @@ const ProtocolVersion = 27
 // So raising chunkSize to 128 KB or 256 KB breaks transfers
 // with "file has changed mid-transfer" (issue #53).
 const ChunkSize = 32 * 1024
+
+// PartialTransferError is returned when the transfer completed but some files
+// could not be transferred (RERR_PARTIAL, exit code 23, in tridge rsync). The
+// transfer statistics returned alongside it are still valid.
+type PartialTransferError struct {
+	Errors []string // at most 100 messages
+	Total  int      // total number of errors
+}
+
+func (e *PartialTransferError) Error() string {
+	if len(e.Errors) == 0 {
+		return "some files could not be transferred"
+	}
+	more := ""
+	if e.Total > 1 {
+		more = fmt.Sprintf(" (and %d more)", e.Total-1)
+	}
+	return "some files could not be transferred: " + e.Errors[0] + more
+}

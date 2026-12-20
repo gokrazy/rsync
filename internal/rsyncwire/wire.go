@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"fmt"
 	"io"
+	"strings"
 
 	"github.com/gokrazy/rsync/internal/rsyncos"
 )
@@ -40,6 +41,11 @@ func (w *MultiplexWriter) WriteMsg(tag uint8, p []byte) (n int, err error) {
 func (w *MultiplexWriter) Close() error { return w.Writer.Close() }
 
 type MultiplexReader struct {
+	// Errors holds the MsgError messages received (at most 100);
+	// ErrorsTotal counts all of them.
+	Errors      []string
+	ErrorsTotal int
+
 	Env    *rsyncos.Env
 	Reader io.Reader
 }
@@ -80,7 +86,16 @@ func (w *MultiplexReader) Read(p []byte) (n int, err error) {
 	}
 	switch tag {
 	case MsgError:
-		return 0, fmt.Errorf("%s", payload)
+		// Like tridge rsync (io.c:read_a_msg → rwrite), an error from the
+		// other side is logged and the transfer continues; if it is fatal,
+		// the other side closes the connection and exits with its code.
+		msg := strings.TrimRight(string(payload), "\n")
+		w.Env.Logf("error: %s", msg)
+		w.ErrorsTotal++
+		if len(w.Errors) < 100 {
+			w.Errors = append(w.Errors, msg)
+		}
+		return 0, nil
 	case MsgInfo:
 		w.Env.Logf("info: %s", payload)
 		// io.ReadFull will call Read again

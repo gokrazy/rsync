@@ -99,9 +99,9 @@ func (st *Transfer) SendFiles(fileList *fileList) error {
 				// proceed. Only starting with protocol 30, an I/O error flag is
 				// sent after the file transfer phase.
 				if os.IsNotExist(err) {
-					st.Logger.Printf("file has vanished: %s", fl.path)
+					st.ioErr("file has vanished: %s", fl.path)
 				} else {
-					st.Logger.Printf("sendFiles: %v", err)
+					st.ioErr("sendFiles: %v", err)
 				}
 				continue
 			} else {

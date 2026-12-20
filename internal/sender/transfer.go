@@ -1,6 +1,7 @@
 package sender
 
 import (
+	"fmt"
 	"io"
 
 	"github.com/gokrazy/rsync/internal/log"
@@ -45,6 +46,25 @@ type Transfer struct {
 	Conn      *rsyncwire.Conn
 	Seed      int32
 	lastMatch int64
+
+	// IOErrors holds the files that could not be read (while walking or
+	// sending), at most MaxIOErrors messages; IOErrorsTotal counts all of
+	// them. tridge rsync counts them in io_error and exits with RERR_PARTIAL
+	// (23); the client returns them in a *rsync.PartialTransferError.
+	IOErrors      []string
+	IOErrorsTotal int
+}
+
+// MaxIOErrors is the number of I/O error messages kept in Transfer.IOErrors.
+const MaxIOErrors = 100
+
+func (st *Transfer) ioErr(format string, v ...any) {
+	msg := fmt.Sprintf(format, v...)
+	st.Logger.Printf("%s", msg)
+	st.IOErrorsTotal++
+	if len(st.IOErrors) < MaxIOErrors {
+		st.IOErrors = append(st.IOErrors, msg)
+	}
 }
 
 //func (rt *Transfer) listOnly() bool { return rt.Dest == "" }

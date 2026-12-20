@@ -348,6 +348,9 @@ func ClientRun(osenv *rsyncos.Env, opts *rsyncopts.Options, conn io.ReadWriteClo
 		if err != nil {
 			return nil, err
 		}
+		if n := st.IOErrorsTotal + mrd.ErrorsTotal; n > 0 {
+			return stats, &rsync.PartialTransferError{Errors: append(st.IOErrors, mrd.Errors...), Total: n}
+		}
 		return stats, nil
 	}
 
