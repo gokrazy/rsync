@@ -344,6 +344,20 @@ func ClientRun(osenv *rsyncos.Env, opts *rsyncopts.Options, conn io.ReadWriteClo
 			}
 		}
 
+		// Like tridge rsync (main.c:client_run → exclude.c:send_filter_list),
+		// the sender transmits the filter list whenever the receiver expects
+		// one, which with protocol >= 29 is whenever --delete is in effect.
+		// Without it, the receiver parses the file list as filter rules and
+		// fails with "buffer overflow: recv_rules".
+		if opts.DeleteMode() {
+			for _, rule := range opts.FilterRules() {
+				c.WriteInt32(int32(len(rule)))
+				c.WriteString(rule)
+			}
+			if err := c.WriteInt32(0); err != nil {
+				return nil, err
+			}
+		}
 		stats, err := st.Do(crd, cwr, rsync.FileSystemRoot, paths, nil)
 		if err != nil {
 			return nil, err
