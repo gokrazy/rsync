@@ -180,6 +180,18 @@ func (s *scopedWalker) walkFn(path string, d fs.DirEntry, err error) error {
 		return nil // skip the excluded file, but keep walking
 	}
 
+	// Entries that are not a regular file, directory, symlink, device, FIFO
+	// or socket are not transmitted. On Windows these are junctions and other
+	// reparse points, which Go reports as ModeIrregular (e.g. "My Music"
+	// inside Documents). Sending them with a type-less mode makes the
+	// receiving rsync abort the whole transfer ("invalid file mode"). Like
+	// robocopy /XJ, they are neither followed nor copied: their targets are
+	// transferred under their real paths.
+	if m := info.Mode(); m&fs.ModeIrregular != 0 {
+		logger.Printf("skipping irregular file %q (%v)", name, m.Type())
+		return nil
+	}
+
 	s.fileList.Files = append(s.fileList.Files, file{
 		source:  s.source,
 		path:    path,
