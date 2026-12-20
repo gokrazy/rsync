@@ -65,6 +65,10 @@ func (c *Cmd) Run(ctx context.Context) (*Result, error) {
 	}
 	stats, err := maincmd.Main(ctx, osenv, c.Args, nil)
 	if err != nil {
+		// A *rsync.PartialTransferError comes with valid stats.
+		if stats != nil {
+			return &Result{Stats: stats}, err
+		}
 		return nil, err
 	}
 	return &Result{Stats: stats}, nil

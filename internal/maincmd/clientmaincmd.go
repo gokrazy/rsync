@@ -106,11 +106,8 @@ func rsyncMain(ctx context.Context, osenv *rsyncos.Env, opts *rsyncopts.Options,
 	}
 
 	if daemonConnection < 0 {
-		stats, err := socketClient(ctx, osenv, opts, host, path, port, paths, roDirs, rwDirs)
-		if err != nil {
-			return nil, err
-		}
-		return stats, nil
+		// A *rsync.PartialTransferError comes with valid stats.
+		return socketClient(ctx, osenv, opts, host, path, port, paths, roDirs, rwDirs)
 	}
 
 	machine := host
@@ -152,11 +149,8 @@ func rsyncMain(ctx context.Context, osenv *rsyncos.Env, opts *rsyncopts.Options,
 		}
 		negotiate = false // already done
 	}
-	stats, err := ClientRun(osenv, opts, conn, paths, negotiate)
-	if err != nil {
-		return nil, err
-	}
-	return stats, nil
+	// A *rsync.PartialTransferError comes with valid stats.
+	return ClientRun(osenv, opts, conn, paths, negotiate)
 }
 
 // rsync/main.c:do_cmd

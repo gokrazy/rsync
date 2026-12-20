@@ -70,11 +70,8 @@ func socketClient(ctx context.Context, osenv *rsyncos.Env, opts *rsyncopts.Optio
 	if done {
 		return nil, nil
 	}
-	stats, err := ClientRun(osenv, opts, conn, paths, false)
-	if err != nil {
-		return nil, err
-	}
-	return stats, nil
+	// A *rsync.PartialTransferError comes with valid stats.
+	return ClientRun(osenv, opts, conn, paths, false)
 }
 
 // rsync/clientserver.c:start_inband_exchange
