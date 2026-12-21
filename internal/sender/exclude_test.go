@@ -1,6 +1,9 @@
 package sender
 
-import "testing"
+import (
+	"encoding/binary"
+	"testing"
+)
 
 func TestFilterMatches(t *testing.T) {
 	l := &filterRuleList{}
@@ -34,6 +37,34 @@ func TestFilterMatches(t *testing.T) {
 	} {
 		if got := l.matches(c.name, c.dir); got != c.excl {
 			t.Errorf("%q (dir=%v): excluded=%v, want %v", c.name, c.dir, got, c.excl)
+		}
+	}
+}
+
+// The rules arrive by the wire as rsync sends them (length + "- pattern"):
+// one with a wildcard must be accepted and applied, not refused.
+func TestRecvFilterListWildcard(t *testing.T) {
+	var wire []byte
+	for _, r := range []string{"- NTUSER.DAT*", "- /pagefile.sys", "- *.tmp"} {
+		wire = binary.LittleEndian.AppendUint32(wire, uint32(len(r)))
+		wire = append(wire, r...)
+	}
+	wire = binary.LittleEndian.AppendUint32(wire, 0)
+	st := fuzzTransfer(t, wire)
+	l, err := RecvFilterList(st.Conn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, want := range map[string]bool{
+		"Users/a/NTUSER.DAT":           true,
+		"Users/a/NTUSER.DAT{x}.TM.blf": true,
+		"pagefile.sys":                 true,
+		"sub/pagefile.sys":             false,
+		"a/b.tmp":                      true,
+		"a/b.txt":                      false,
+	} {
+		if got := l.matches(name, false); got != want {
+			t.Errorf("%s: %v, want %v", name, got, want)
 		}
 	}
 }
